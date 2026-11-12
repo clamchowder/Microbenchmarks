@@ -21,6 +21,8 @@ amd64_fusion:
 
 w64:
 	$(CC) $(CFLAGS) x86_instructionrate.c x86_instructionrate.s -o InstructionRate_w64.exe $(LDFLAGS)
+woa64:
+	/home/glados/llvm-mingw/bin/aarch64-w64-mingw32-gcc $(CFLAGS) -march=armv9.3-a+aes -pthread arm_instructionrate.s arm_instructionrate.c -o InstructionRate_aarch64.exe $(LDFLAGS)
 
 ci: amd64 amd64_fusion aarch64 riscv64 w64
 

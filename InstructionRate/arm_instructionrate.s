@@ -118,6 +118,9 @@
 .global xorzerotest
 .global movzerotest
 .global subzerotest
+.global addimmtest
+.global addimmtest4
+.global memrenametest
 
 .global _indepmovtest
 .global _depmovtest
@@ -128,6 +131,10 @@
 .global _mixaesevecadd128test
 .global _pmulltest
 .global _mixpmulladd128test
+
+// funny sve things
+.global whilelotest
+.global whileloaddtest
 
 .balign 4
 
@@ -218,56 +225,55 @@ noptest_loop:
 
 _addtest:
 addtest:
-  sub sp, sp, #0x50
+  sub sp, sp, #0x70
   stp x14, x15, [sp, #0x10]
   stp x12, x13, [sp, #0x20]
   stp x10, x11, [sp, #0x30]
   stp x8, x9, [sp, #0x40]
+  stp x6, x7, [sp, #0x50]
   mov x15, 1
-  mov x14, 30
+  mov x14, 72
   eor x13, x13, x13
   eor x12, x12, x12
   eor x11, x11, x11
   eor x10, x10, x10
   eor x9, x9, x9
 addtest_loop:
-  add x13, x13, x15
-  add x12, x12, x15
-  add x11, x11, x15
-  add x10, x10, x15
-  add x9, x9, x15
-  add x13, x13, x15
-  add x12, x12, x15
-  add x11, x11, x15
-  add x10, x10, x15
-  add x9, x9, x15
-  add x13, x13, x15
-  add x12, x12, x15
-  add x11, x11, x15
-  add x10, x10, x15
-  add x9, x9, x15
-  add x13, x13, x15
-  add x12, x12, x15
-  add x11, x11, x15
-  add x10, x10, x15
-  add x9, x9, x15
-  add x13, x13, x15
-  add x12, x12, x15
-  add x11, x11, x15
-  add x10, x10, x15
-  add x9, x9, x15
-  add x13, x13, x15
-  add x12, x12, x15
-  add x11, x11, x15
-  add x10, x10, x15
-  add x9, x9, x15
-  sub x0, x0, x14
-  cbnz x0, addtest_loop
+.rept 3
+  add x13, x13, x13
+  add x13, x13, x13
+  add x13, x13, x13
+  add x12, x12, x12
+  add x12, x12, x12
+  add x12, x12, x12
+  add x11, x11, x11
+  add x11, x11, x11
+  add x11, x11, x11
+  add x10, x10, x10
+  add x10, x10, x10
+  add x10, x10, x10
+  add x9, x9, x9
+  add x9, x9, x9
+  add x9, x9, x9
+  add x8, x8, x8
+  add x8, x8, x8
+  add x8, x8, x8
+  add x7, x7, x7
+  add x7, x7, x7
+  add x7, x7, x7
+  add x6, x6, x6
+  add x6, x6, x6
+  add x6, x6, x6
+.endr
+
+  subs x0, x0, x14
+  b.gt addtest_loop
+  ldp x6, x7, [sp, #0x50]
   ldp x8, x9, [sp, #0x40]
   ldp x10, x11, [sp, #0x30]
   ldp x12, x13, [sp, #0x20]
   ldp x14, x15, [sp, #0x10]
-  add sp, sp, #0x50
+  add sp, sp, #0x70
   ret 
 
 _maddaddtest:
@@ -724,7 +730,7 @@ _faddtest:
 faddtest:
   sub sp, sp, #0x20
   stp x14, x15, [sp, #0x10]
-  mov x14, 20
+  mov x14, 16
   ldr s16, [x1]
   ldr s17, [x1, #0x4]
   ldr s18, [x1, #0x8]
@@ -738,22 +744,18 @@ faddtest_loop:
   fadd s19, s19, s19
   fadd s20, s20, s20
   fadd s21, s21, s21
-  fadd s16, s16, s16
-  fadd s17, s17, s17
-  fadd s18, s18, s18
-  fadd s19, s19, s19
-  fadd s20, s20, s20
-  fadd s21, s21, s21
-  fadd s16, s16, s16
-  fadd s17, s17, s17
-  fadd s18, s18, s18
-  fadd s19, s19, s19
-  fadd s20, s20, s20
-  fadd s21, s21, s21
-  fadd s16, s16, s16
-  fadd s17, s17, s17
-  sub x0, x0, x14
-  cbnz x0, faddtest_loop
+  fadd s22, s22, s22
+  fadd s23, s23, s23
+  fadd s24, s24, s24
+  fadd s25, s25, s25
+  fadd s26, s26, s26
+  fadd s27, s27, s27
+  fadd s28, s28, s28
+  fadd s29, s29, s29
+  fadd s30, s30, s30
+  fadd s31, s31, s31
+  subs x0, x0, x14
+  b.gt faddtest_loop
   ldp x14, x15, [sp, #0x10]
   add sp, sp, #0x20
   ret
@@ -2012,28 +2014,35 @@ _fusejmptest:
 fusejmptest:
   sub sp, sp, #0x20
   stp x14, x15, [sp, #0x10]
-  mov x14, 20
+  mov x14, 24
 fusejmptest_loop:
   nop
   nop
   cmp x0, 0
   b.eq jmptest_jellydonut
   nop
-  nop
+  cmp x0, 0
+  b.eq jmptest_jellydonut 
+
   cmp x0, 0
   b.eq jmptest_jellydonut
   nop
   nop
   cmp x0, 0
   b.eq jmptest_jellydonut
+  nop 
+
   nop
   nop
   cmp x0, 0
   b.eq jmptest_jellydonut
   nop
+  cmp x0, 0
+  b.eq jmptest_jellydonut 
+
   sub x0, x0, x14
   cmp x0, 0
-  b.ne fusejmptest_loop
+  b.gt fusejmptest_loop
 fusejmptest_jellydonut:
   ldp x14, x15, [sp, #0x10]
   add sp, sp, #0x20
@@ -2337,6 +2346,74 @@ rortest_jellydonut:
   add sp, sp, #0x50
   ret
 
+// Intel Golden Cove+ and Skymont+ can eliminate
+// adds with small immediates at the renamer
+addimmtest:
+  sub sp, sp, #0x40
+  stp x14, x15, [sp, #0x10]
+  stp x12, x13, [sp, #0x20]
+  stp x10, x11, [sp, #0x30]  
+  mov x15, 1
+  mov x14, 20
+  mov x13, 0
+addimmtest_loop:
+.rept 20
+  add x13, x13, 1
+.endr
+  sub x0, x0, x14
+  cbnz x0, addimmtest_loop
+  ldp x10, x11, [sp, #0x30]
+  ldp x12, x13, [sp, #0x20]
+  ldp x14, x15, [sp, #0x10]
+  add sp, sp, #0x40
+  ret  
+
+addimmtest4:
+  sub sp, sp, #0x40
+  stp x14, x15, [sp, #0x10]
+  stp x12, x13, [sp, #0x20]
+  stp x10, x11, [sp, #0x30]  
+  mov x15, 1
+  mov x14, 20
+  mov x13, 0
+addimmtest4_loop:
+.rept 10
+  add x13, x13, 128
+  nop
+  add x13, x13, 127
+  nop
+.endr
+  sub x0, x0, x14
+  cbnz x0, addimmtest4_loop
+  ldp x10, x11, [sp, #0x30]
+  ldp x12, x13, [sp, #0x20]
+  ldp x14, x15, [sp, #0x10]
+  add sp, sp, #0x40
+  ret   
+
+// AMD Zen 2 and Intel ICL can do move elimination
+// memory operands
+memrenametest:
+  sub sp, sp, #0x40
+  stp x14, x15, [sp, #0x10]
+  stp x12, x13, [sp, #0x20]
+  stp x10, x11, [sp, #0x30]  
+  mov x15, 1
+  mov x14, 20
+memrenametest_loop:
+.rept 20
+  str x13, [x1]
+  ldr x13, [x1]
+.endr
+  sub x0, x0, x14
+  cbnz x0, memrenametest_loop
+  ldp x10, x11, [sp, #0x30]
+  ldp x12, x13, [sp, #0x20]
+  ldp x14, x15, [sp, #0x10]
+  add sp, sp, #0x40
+  ret   
+  
+
 _depmovtest:
 depmovtest:
   sub sp, sp, #0x40
@@ -2348,24 +2425,43 @@ depmovtest:
   eor x13, x13, x13
 depmovtest_loop:
   mov x12, x15
+  nop
   mov x10, x12
+  nop
   mov x13, x10
+  nop
   mov x11, x13
+  nop
   mov x15, x11
+  nop
   mov x12, x15
+  nop
   mov x10, x12
+  nop
   mov x13, x10
+  nop
   mov x11, x13
+  nop
   mov x15, x11
+  nop
   mov x12, x15
+  nop
   mov x10, x12
+  nop
   mov x13, x10
+  nop
   mov x11, x13
+  nop
   mov x15, x11
+  nop
   mov x12, x15
+  nop
   mov x10, x12
+  nop
   mov x13, x10
+  nop
   mov x11, x13
+  nop
   mov x15, x11
   sub x0, x0, x14
   cbnz x0, depmovtest_loop
@@ -2675,3 +2771,761 @@ mixpmulladd128test_loop:
   cbnz x0, mixpmulladd128test_loop
   add sp, sp, #0x50
   ret 
+
+_whilelotest:
+whilelotest:
+  sub sp, sp, #0x50
+  stp x14, x15, [sp, #0x10]
+  stp x12, x13, [sp, #0x20]
+  stp x10, x11, [sp, #0x30]
+  stp x8, x9, [sp, #0x40] 
+  mov x15, 8
+  mov x14, 9
+  mov x13, 10
+  mov x12, 11
+  mov x11, 12
+  mov x10, 13
+whilelotest_loop:
+.rept 4
+  whilelo p0.s, x15, x14
+  whilelo p0.s, x15, x13
+  whilelo p0.s, x15, x12
+  whilelo p0.s, x15, x11
+  whilelo p0.s, x15, x10
+.endr
+  subs x0, x0, 20
+  b.gt whilelotest_loop
+  ldp x8, x9, [sp, #0x40]
+  ldp x10, x11, [sp, #0x30]
+  ldp x12, x13, [sp, #0x20]
+  ldp x14, x15, [sp, #0x10] 
+  add sp, sp, #0x50
+  ret
+
+_whileloaddtest:
+whileloaddtest:
+  sub sp, sp, #0x50
+  stp x14, x15, [sp, #0x10]
+  stp x12, x13, [sp, #0x20]
+  stp x10, x11, [sp, #0x30]
+  stp x8, x9, [sp, #0x40] 
+  mov x15, 8
+  mov x14, 9
+  mov x13, 10
+  mov x12, 11
+  mov x11, 12
+  mov x10, 13
+  fmov s16, w15
+  fmov s17, w14
+  fmov s18, w13
+  fmov s19, w12
+  fmov s20, w11
+  fmov s21, w10
+  dup v16.4s, v16.s[0]
+  dup v17.4s, v17.s[0]
+  dup v18.4s, v18.s[0]
+  dup v19.4s, v19.s[0]
+  dup v20.4s, v20.s[0]
+  dup v21.4s, v21.s[0]
+whileloaddtest_loop:
+.rept 4
+  whilelo p0.s, x15, x14
+  whilelo p0.s, x15, x13
+  whilelo p0.s, x15, x12
+  whilelo p0.s, x15, x11
+  whilelo p0.s, x15, x10
+  add v16.4s, v16.4s, v21.4s
+  add v17.4s, v17.4s, v21.4s
+  add v18.4s, v18.4s, v21.4s
+  add v19.4s, v19.4s, v21.4s
+  add v20.4s, v20.4s, v21.4s
+  add v16.4s, v16.4s, v21.4s
+  add v17.4s, v17.4s, v21.4s
+  add v18.4s, v18.4s, v21.4s
+  add v19.4s, v19.4s, v21.4s
+  add v20.4s, v20.4s, v21.4s 
+.endr
+  subs x0, x0, 60
+  b.gt whileloaddtest_loop
+  ldp x8, x9, [sp, #0x40]
+  ldp x10, x11, [sp, #0x30]
+  ldp x12, x13, [sp, #0x20]
+  ldp x14, x15, [sp, #0x10] 
+  add sp, sp, #0x50
+  ret
+
+// sme things
+.macro saveneon
+  sub sp, sp, #0x200
+  stp q0, q1, [sp]
+  stp q2, q3, [sp, #0x20]
+  stp q4, q5, [sp, #0x40]
+  stp q6, q7, [sp, #0x60]
+  stp q8, q9, [sp, #0x80]
+  stp q10, q11, [sp, #0xA0]
+  stp q12, q13, [sp, #0xC0]
+  stp q14, q15, [sp, #0xE0]
+  stp q16, q17, [sp, #0x100]
+  stp q18, q19, [sp, #0x120]
+  stp q20, q21, [sp, #0x140]
+  stp q22, q23, [sp, #0x160]
+  stp q24, q25, [sp, #0x180]
+  stp q26, q27, [sp, #0x1A0]
+  stp q28, q29, [sp, #0x1C0]
+  stp q30, q31, [sp, #0x1E0]
+.endm
+
+.macro restoreneon
+  ldp q0, q1, [sp]
+  ldp q2, q3, [sp, #0x20]
+  ldp q4, q5, [sp, #0x40]
+  ldp q6, q7, [sp, #0x60]
+  ldp q8, q9, [sp, #0x80]
+  ldp q10, q11, [sp, #0xA0]
+  ldp q12, q13, [sp, #0xC0]
+  ldp q14, q15, [sp, #0xE0]
+  ldp q16, q17, [sp, #0x100]
+  ldp q18, q19, [sp, #0x120]
+  ldp q20, q21, [sp, #0x140]
+  ldp q22, q23, [sp, #0x160]
+  ldp q24, q25, [sp, #0x180]
+  ldp q26, q27, [sp, #0x1A0]
+  ldp q28, q29, [sp, #0x1C0]
+  ldp q30, q31, [sp, #0x1E0] 
+  add sp, sp, #0x200
+.endm
+
+// isolate cost of entering and exiting streaming sve mode
+.global ssveswitchtest
+ssveswitchtest:
+  saveneon
+  sub sp, sp, #0x50
+ssveswitchtest_loop:
+  smstart sm
+  smstop sm
+  sub x0, x0, #1
+  cbnz x0, ssveswitchtest_loop
+  add sp, sp, #0x50
+  restoreneon
+  ret
+
+.global ssveswitchtest_add
+ssveswitchtest_add:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10]
+  adr x15, fp32_data
+  mov x16, 64
+  add x16, x15, x16
+ssveswitchtest_add_loop:
+  ldr q5, [x15]
+  ldr q6, [x15, #0x10]
+  fadd v5.4s, v5.4s, v6.4s
+  nop
+  nop
+  smstart sm
+  nop
+  nop
+  nop
+  nop
+  ldr z0, [x15]
+  ldr z1, [x16]
+  fadd z0.s, z0.s, z1.s
+  nop
+  nop
+  nop
+  nop
+  smstop sm
+  sub x0, x0, #1
+  cbnz x0, ssveswitchtest_add_loop
+  ldp x15, x16, [sp, #0x10]
+  add sp, sp, #0x50
+  restoreneon
+  ret 
+
+.global smeswitchtest
+smeswitchtest:
+  saveneon
+  sub sp, sp, #0x50
+smeswitchtest_loop:
+  smstart za
+  smstop za
+  sub x0, x0, #1
+  cbnz x0, smeswitchtest_loop
+  add sp, sp, #0x50
+  restoreneon
+  ret
+
+.global ssve_fadd_latency
+ssve_fadd_latency:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, fp32_data
+  mov x14, 20
+  smstart sm
+  ldr z0, [x15]
+ssve_fadd_latency_loop:
+.rept 20
+  fadd z0.s, z0.s, z0.s
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_fadd_latency_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon
+  ret
+
+.global ssve_fmul_latency
+ssve_fmul_latency:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, fp32_data
+  mov x14, 20
+  smstart sm
+  ldr z0, [x15]
+ssve_fmul_latency_loop:
+.rept 20
+  fmul z0.s, z0.s, z0.s
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_fmul_latency_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon
+  ret 
+
+.global ssve_fadd
+ssve_fadd:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, fp32_data
+  mov x14, 50
+  smstart sm
+  ldr z0, [x15] 
+  ldr z1, [x15] 
+ssve_fadd_loop:
+.rept 50
+  fadd z7.s, z0.s, z1.s
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_fadd_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret
+
+.global ssve_fmul
+ssve_fmul:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, fp32_data
+  mov x14, 50
+  smstart sm
+  ldr z0, [x15] 
+  ldr z1, [x15] 
+ssve_fmul_loop:
+.rept 50
+  fmul z7.s, z0.s, z1.s
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_fmul_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret 
+
+.global ssve_fmla
+ssve_fmla:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, fp32_data
+  mov x14, 20
+  smstart sm
+  ldr z0, [x15] 
+  add x15, x15, #0x80
+  ldr z1, [x15] 
+  add x15, x15, #0x80
+  ldr z2, [x15] 
+  add x15, x15, #0x80
+  ldr z3, [x15] 
+  add x15, x15, #0x80
+  ldr z4, [x15] 
+  add x15, x15, #0x80
+  ldr z5, [x15] 
+  add x15, x15, #0x80
+  ldr z6, [x15] 
+  add x15, x15, #0x80
+  ldr z7, [x15] 
+ssve_fmla_loop:
+.rept 4
+  fmla z8.s, p0/m, z1.s, z2.s 
+  fmla z9.s, p0/m, z3.s, z4.s 
+  fmla z10.s, p0/m, z5.s, z6.s 
+  fmla z11.s, p0/m, z7.s, z2.s 
+  fmla z12.s, p0/m, z1.s, z2.s 
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_fmla_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret
+
+// accumulator input dependency
+.global ssve_fmla_latency
+ssve_fmla_latency:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, fp32_data
+  mov x14, 20
+  smstart sm
+  ldr z0, [x15]
+  ldr z1, [x15]
+  ldr z2, [x15]
+ssve_fmla_latency_loop:
+.rept 20
+  fmla z0.s, p0/m, z1.s, z2.s 
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_fmla_latency_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon
+  ret  
+
+// multiplicand input dependency
+.global ssve_fmla_latency_m
+ssve_fmla_latency_m:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, fp32_data
+  mov x14, 10
+  smstart sm
+  ldr z0, [x15]
+  ldr z1, [x15]
+  ldr z2, [x15]
+ssve_fmla_latency_m_loop:
+.rept 10
+  fmla z0.s, p0/m, z1.s, z2.s 
+  fmla z2.s, p0/m, z1.s, z0.s 
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_fmla_latency_m_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon
+  ret   
+
+.global ssve_add
+ssve_add:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, int32_data
+  mov x14, 20
+  smstart sm
+  ldr z0, [x15] 
+  ldr z1, [x15] 
+ssve_add_loop:
+.rept 20
+  add z7.s, z0.s, z1.s
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_add_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret 
+
+.global sme_fmopa_f32
+sme_fmopa_f32:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, int32_data
+  smstart
+  mov w13, 0
+  ldr z0, [x15] 
+  ldr z1, [x15] 
+  ldr z2, [x15] 
+  ldr z3, [x15] 
+  ldr z4, [x15] 
+  ldr z5, [x15] 
+  ldr z6, [x15] 
+  ldr z7, [x15] 
+  ldr za[w14, 0], [x15, 0, mul vl]
+  ldr za[w14, 1], [x15, 1, mul vl]
+  ldr za[w14, 2], [x15, 2, mul vl]
+  ldr za[w14, 3], [x15, 3, mul vl]
+  ptrue p0.s
+  mov x14, 20
+fmopa_f32_loop:
+.rept 4
+  fmopa za0.s, p0/m, p0/m, z0.s, z1.s 
+  fmopa za1.s, p0/m, p0/m, z2.s, z3.s 
+  fmopa za2.s, p0/m, p0/m, z4.s, z5.s 
+  fmopa za3.s, p0/m, p0/m, z6.s, z7.s 
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt fmopa_f32_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret  
+
+.global ssve_add_latency
+ssve_add_latency:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, int32_data
+  mov x14, 20
+  smstart sm
+  ldr z0, [x15] 
+  ldr z1, [x15] 
+ssve_add_latency_loop:
+.rept 20
+  add z0.s, z0.s, z1.s
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_add_latency_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret  
+
+.global ssve_loadadd
+ssve_loadadd:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  mov x14, 40
+  smstart sm
+  ldr z0, [x15] 
+ssve_loadadd_loop:
+  adr x15, int32_data
+.rept 20
+  add z7.s, z0.s, z1.s
+  ldr z3, [x15] 
+  add x15, x15, #64
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_loadadd_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret  
+
+.global ssve_load
+ssve_load:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  mov x14, 20
+  smstart sm
+ssve_load_loop:
+  adr x15, int32_data
+.rept 20
+  ldr z3, [x15] 
+  add x15, x15, #64
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_load_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret   
+
+.global ssve_loadsame
+ssve_loadsame:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  mov x14, 20
+  adr x15, int32_data
+  smstart sm
+ssve_load_same_loop:
+.rept 20
+  ldr z3, [x15] 
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_load_same_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret    
+
+.global ssve_i2v_latency
+ssve_i2v_latency:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, int32_data
+  mov x14, 20
+  smstart sm
+  ldr w5, [x15] 
+ssve_i2v_latency_loop:
+.rept 20
+  fmov s6, w5
+  fmov w5, s6 
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_i2v_latency_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret    
+
+.global i2v_latency
+i2v_latency:
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, int32_data
+  mov x14, 20
+  ldr w5, [x15] 
+i2v_latency_loop:
+.rept 20
+  fmov s6, w5
+  fmov w5, s6
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt i2v_latency_loop
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  ret     
+
+.global ssve_movdep
+ssve_movdep:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, int32_data
+  mov x14, 8
+  smstart sm
+  ldr z0, [x15] 
+ssve_movdep_loop:
+  mov z1.d, z0.d
+  mov z2.d, z1.d
+  mov z3.d, z2.d
+  mov z4.d, z3.d
+  mov z5.d, z4.d
+  mov z6.d, z5.d
+  mov z7.d, z6.d
+  mov z0.d, z7.d
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_movdep_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret     
+
+.global ssve_movindep
+ssve_movindep:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, int32_data
+  mov x14, 8
+  smstart sm
+  ldr z0, [x15] 
+ssve_movindep_loop:
+  mov z1.d, z0.d
+  mov z2.d, z0.d
+  mov z3.d, z0.d
+  mov z4.d, z0.d
+  mov z5.d, z0.d
+  mov z6.d, z0.d
+  mov z7.d, z0.d
+  mov z8.d, z0.d
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_movindep_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret
+
+.global ssve_ptrue
+ssve_ptrue:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, int32_data
+  mov x14, 8
+  smstart sm
+  ldr z0, [x15] 
+ssve_ptrue_loop:
+  ptrue p0.s
+  ptrue p1.s
+  ptrue p2.s
+  ptrue p3.s
+  ptrue p4.s
+  ptrue p5.s
+  ptrue p6.s
+  ptrue p7.s
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_ptrue_loop
+  smstop sm
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret       
+
+.global ssve_ptrue_add
+ssve_ptrue_add:
+  saveneon
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  stp x12, x11, [sp, #0x30] 
+  adr x15, int32_data
+  mov x14, 24
+  smstart sm
+  ldr z0, [x15] 
+  add x16, x15, 64
+  ldr z1, [x16] 
+  add x12, x16, 64
+  add x11, x12, 64
+ssve_ptrue_add_loop:
+.rept 2
+  ptrue p0.s
+  ptrue p1.s
+  add z2.s, z0.s, z1.s
+  // ldr z3, [x15]
+  ptrue p2.s
+  ptrue p3.s
+  add z2.s, z0.s, z1.s
+  // ldr z3, [x16]
+  ptrue p4.s
+  ptrue p5.s
+  add z2.s, z0.s, z1.s
+  // ldr z3, [x12]
+  ptrue p6.s
+  ptrue p7.s
+  add z2.s, z0.s, z1.s
+  // ldr z3, [x11]
+.endr
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ssve_ptrue_add_loop
+  smstop sm
+  ldp x12, x11, [sp, #0x30] 
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  restoreneon  
+  ret        
+
+.global ptruetest
+ptruetest:
+  sub sp, sp, #0x50
+  stp x15, x16, [sp, #0x10] 
+  stp x13, x14, [sp, #0x20] 
+  adr x15, int32_data
+  mov x14, 8
+  ldr z0, [x15] 
+ptruetest_loop:
+  ptrue p0.s
+  ptrue p1.s
+  ptrue p2.s
+  ptrue p3.s
+  ptrue p4.s
+  ptrue p5.s
+  ptrue p6.s
+  ptrue p7.s
+  sub x0, x0, x14
+  cmp x0, 0
+  b.gt ptruetest_loop
+  ldp x13, x14, [sp, #0x20] 
+  ldp x15, x16, [sp, #0x10] 
+  add sp, sp, #0x50
+  ret       
+ 
+.data
+fp32_data:
+.rept 512
+  .quad 0x3f8ccccd40066666
+  .quad 0x40466666404ccccd
+.endr
+
+int32_data:
+.rept 256
+  .quad 0x0000000100000002
+  .quad 0x0000000300000005
+.endr 

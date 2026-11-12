@@ -76,12 +76,45 @@ extern uint64_t depmovtest(uint64_t iterations);
 extern uint64_t xorzerotest(uint64_t iterations);
 extern uint64_t movzerotest(uint64_t iterations);
 extern uint64_t subzerotest(uint64_t iterations);
+extern uint64_t addimmtest(uint64_t iterations);
+extern uint64_t addimmtest4(uint64_t iterations);
+extern uint64_t memrenametest(uint64_t iterations, int arr[4]);
 
 // Is crypto separate
 extern uint64_t aesetest(uint64_t iterations, int arr[4]);
 extern uint64_t mixaesevecadd128test(uint64_t iterations, int arr[4]);
 extern uint64_t pmulltest(uint64_t iterations, int arr[4]);
 extern uint64_t mixpmulladd128test(uint64_t iterations, int arr[4]);
+
+// sve
+extern uint64_t whilelotest(uint64_t iterations);
+extern uint64_t whileloaddtest(uint64_t iterations);
+
+// sme
+extern uint64_t ssveswitchtest(uint64_t iterations);
+extern uint64_t ssveswitchtest_add(uint64_t iterations);
+extern uint64_t smeswitchtest(uint64_t iterations);
+extern uint64_t ssve_fadd_latency(uint64_t iterations);
+extern uint64_t ssve_fadd(uint64_t iterations);
+extern uint64_t ssve_fmul_latency(uint64_t iterations);
+extern uint64_t ssve_fmul(uint64_t iterations);
+extern uint64_t ssve_fmla(uint64_t iterations);
+extern uint64_t ssve_fmla_latency(uint64_t iterations);
+extern uint64_t ssve_fmla_latency_m(uint64_t iterations);
+extern uint64_t ssve_add(uint64_t iterations);
+extern uint64_t ssve_add_latency(uint64_t iterations);
+extern uint64_t ssve_i2v_latency(uint64_t iterations);
+extern uint64_t i2v_latency(uint64_t iterations);
+extern uint64_t ssve_i2v_latency(uint64_t iterations);
+extern uint64_t ssve_loadadd(uint64_t iterations);
+extern uint64_t ssve_load(uint64_t iterations);
+extern uint64_t ssve_loadsame(uint64_t iterations);
+extern uint64_t ssve_movdep(uint64_t iterations);
+extern uint64_t ssve_movindep(uint64_t iterations);
+extern uint64_t ssve_ptrue(uint64_t iterations);
+extern uint64_t ssve_ptrue_add(uint64_t iterations);
+extern uint64_t ptruetest(uint64_t iterations);
+extern uint64_t sme_fmopa_f32(uint64_t iterations);
 
 float fpTestArr[4] __attribute__ ((aligned (64))) = { 0.2, 1.5, 2.7, 3.14 };
 int intTestArr[4] __attribute__ ((aligned (64))) = { 1, 2, 3, 4 };
@@ -123,9 +156,12 @@ uint64_t aesetestwrapper(uint64_t iterations);
 uint64_t mixaesevecadd128wrapper(uint64_t iterations);
 uint64_t pmullwrapper(uint64_t iterations);
 uint64_t mixpmulladd128wrapper(uint64_t iterations);
+uint64_t memrenametestwrapper(uint64_t iterations);
 
 int threads = 0, hardaffinity = 0;
+#ifndef __WIN64
 cpu_set_t cpuset;
+#endif
 
 int main(int argc, char *argv[]) {
   struct timeval startTv, endTv;
@@ -139,6 +175,7 @@ int main(int argc, char *argv[]) {
     for (int argIdx = 1; argIdx < argc; argIdx++) {
       if (*(argv[argIdx]) == '-') {
         char *arg = argv[argIdx] + 1;
+        #ifndef __WIN64
 	if (strncmp(arg, "affinity", 8) == 0) {
 	  argIdx++;
 	  int targetCpu = atoi(argv[argIdx]);
@@ -160,7 +197,9 @@ int main(int argc, char *argv[]) {
 	  threads = atoi(argv[argIdx]);
 	  fprintf(stderr, "Multithreading mode, %d threads\n", threads);
 	}
-	else if (strncmp(arg, "iter", 4) == 0) {
+	else 
+        #endif
+        if (strncmp(arg, "iter", 4) == 0) {
 	  argIdx++;
 	  int iterMul = atoi(argv[argIdx]);
 	  iterations *= iterMul;
@@ -181,17 +220,50 @@ int main(int argc, char *argv[]) {
   clockSpeedGhz = 1/latency;
   printf("Estimated clock speed> %.2f GHz\n", clockSpeedGhz);
 
+  // one-off SME related things
+  printf("\n----SME/Streaming SVE Experimentation----\n");
+  float fmopa_f32 = measureFunction(iterations, clockSpeedGhz, sme_fmopa_f32);
+  printf("FMOPA.s/clk (%.2f GOPS)> %.2f\n", fmopa_f32*clockSpeedGhz*(256*2), fmopa_f32);  // svl=64, 16xF32, MAC
+  printf("SSVE ptrue per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_ptrue)); 
+  printf("Regular ptrue per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ptruetest)); 
+  printf("SSVE ptrue+add per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_ptrue_add)); 
+  printf("SSVE INT32 add+load per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_loadadd));
+  printf("SSVE load per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_load)); 
+  printf("SSVE load per clk (same addr)> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_loadsame)); 
+  printf("SSVE MOV z,z dep> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_movdep));
+  printf("SSVE MOV z,z indep> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_movindep));
+  printf("SSVE GR/VR latency> %.2f\n", 1/measureFunction(150000000, clockSpeedGhz, ssve_i2v_latency));
+  printf("GR/VR latency (non-streaming)> %.2f\n", 1/measureFunction(150000000, clockSpeedGhz, i2v_latency)); 
+  printf("Streaming SVE switch latency> %.2f\n", 1/measureFunction(150000000, clockSpeedGhz, ssveswitchtest));
+  printf("Streaming SVE switch latency (switch under add/load)> %.2f\n", 1/measureFunction(150000000, clockSpeedGhz, ssveswitchtest_add));
+  printf("SME switch latency> %.2f\n", 1/measureFunction(150000000, clockSpeedGhz, smeswitchtest));
+  printf("SSVE Packed FP32 Add Latency> %.2f\n", 1/measureFunction(iterations, clockSpeedGhz, ssve_fadd_latency));
+  printf("SSVE Packed FP32 Add per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_fadd));
+  printf("SSVE Packed FP32 Mul Latency> %.2f\n", 1/measureFunction(iterations, clockSpeedGhz, ssve_fmul_latency));
+  printf("SSVE Packed FP32 Mul per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_fmul));
+  printf("SSVE Packed FP32 FMLA Latency (accumulator in)> %.2f\n", 1/measureFunction(iterations, clockSpeedGhz, ssve_fmla_latency));
+  printf("SSVE Packed FP32 FMLA Latency (multiplicand in)> %.2f\n", 1/measureFunction(iterations, clockSpeedGhz, ssve_fmla_latency_m));
+  printf("SSVE Packed FP32 FMLA per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_fmla));
+  printf("SSVE Packed I32 Add per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, ssve_add));
+  printf("SSVE Packed I32 Add latency> %.2f\n", 1/measureFunction(iterations, clockSpeedGhz, ssve_add_latency));
+
+
+
+  printf("\n");
   printf("Nops per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, noptest));
   printf("Adds per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, addtest));
   printf("XORs per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, eortest));
   printf("CMPs per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, cmptest));
   
   printf("\n----Renamer Tests----\n");
-  printf("Indepdent movs per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, indepmovtest));
+  printf("Independent movs per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, indepmovtest));
   printf("Dependent movs per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, depmovtest));
   printf("eor -> 0 per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, xorzerotest));
   printf("mov -> 0 per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, movzerotest));
   printf("sub -> 0 per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, subzerotest));
+  printf("add r,1 per clk> %0.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, addimmtest));
+  printf("add r,128/127 gp4 per clk> %0.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, addimmtest4));
+  printf("st [r] -> ld [r] latency> %0.2f\n", 1 / measureFunction(iterationsHigh, clockSpeedGhz, memrenametestwrapper));
 
   printf("\n----ALU Pipe Layout Tests----\n");
   printf("Not taken jmps per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, jmptest));
@@ -208,6 +280,10 @@ int main(int argc, char *argv[]) {
   printf("32-bit mul per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, mul32test));
   printf("64-bit mul per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, mul32test));
   printf("64-bit multiply latency> %.2f clocks\n", 1 / measureFunction(iterations, clockSpeedGhz, latmul64test));
+
+  printf("\n----SVE Things----\n");
+  printf("WHILELO per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, whilelotest));
+  printf("WHILELO+vec int32 add per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, whileloaddtest));
 
   printf("\n----FP/ASIMD Crypto Tests----\n");
   printf("aese per clk> %.2f\n", measureFunction(iterationsHigh, clockSpeedGhz, aesetestwrapper));
@@ -254,6 +330,7 @@ int main(int argc, char *argv[]) {
   return 0;
 }
 
+#ifndef __WIN64
 struct TestThreadData {
   uint64_t iterations;
   uint64_t (*testfunc)(uint64_t);
@@ -268,6 +345,7 @@ void *TestThread(void *param) {
   testData->testfunc(testData->iterations);
   return NULL;
 }
+#endif
 
 float measureFunction(uint64_t iterations, float clockSpeedGhz, uint64_t (*testfunc)(uint64_t)) {
   struct timeval startTv, endTv;
@@ -277,6 +355,7 @@ float measureFunction(uint64_t iterations, float clockSpeedGhz, uint64_t (*testf
   
   gettimeofday(&startTv, &startTz);
   if (threads == 0) testfunc(iterations);
+  #ifndef __WIN64
   else {
     pthread_t *testThreads = (pthread_t *)malloc(threads * sizeof(pthread_t));
     struct TestThreadData *testData = (struct TestThreadData *)malloc(threads * sizeof(struct TestThreadData));
@@ -293,6 +372,7 @@ float measureFunction(uint64_t iterations, float clockSpeedGhz, uint64_t (*testf
     free(testThreads);
     free(testData);
   }
+  #endif
   gettimeofday(&endTv, &endTz);
   time_diff_ms = 1000 * (endTv.tv_sec - startTv.tv_sec) + ((endTv.tv_usec - startTv.tv_usec) / 1000);
   latency = 1e6 * (float)time_diff_ms / (float)iterations;
@@ -443,3 +523,5 @@ uint64_t pmullwrapper(uint64_t iterations) {
 uint64_t mixpmulladd128wrapper(uint64_t iterations) {
   return mixpmulladd128test(iterations, intTestArr);
 }
+
+uint64_t memrenametestwrapper(uint64_t iterations) { return memrenametest(iterations, intTestArr); }
